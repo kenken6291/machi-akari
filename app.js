@@ -417,15 +417,15 @@ function gateView() {
     register: () => `<h2>会員登録</h2><p class="sub">登録したメールアドレスに仮パスワードをお送りします。</p><form data-f="register">
       <label class="f"><span>ニックネーム</span><input name="nickname" maxlength="20" autocomplete="nickname" required></label>
       <label class="f"><span>メールアドレス</span><input name="email" type="email" autocomplete="email" required></label>
-      <div class="trap" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
       <fieldset class="f"><legend>同意していただくこと</legend>${AGREE.map((a) => `<label class="check"><input type="checkbox" name="${a[0]}" data-agree><span><b>${a[1]}</b><p>${a[2]}</p></span></label>`).join('')}</fieldset>
       <div data-msg></div><p style="margin-top:12px"><button class="btn main wide" disabled data-submit>同意して仮パスワードを受け取る</button></p></form>
       <button type="button" class="link" data-a="gate" data-v="login">ログインに戻る</button>`,
-    forgot: () => `<h2>仮パスワードの再発行</h2><p class="sub">登録したメールアドレスに、新しい仮パスワードをお送りします。</p><form data-f="forgot">
+    forgot: () => `<h2>仮パスワードの再発行</h2><p class="sub">会員登録がお済みの方に、新しい仮パスワードをお送りします。</p><p class="msg info">はじめての方は、先に <button type="button" class="link" style="padding:0" data-a="gate" data-v="register">会員登録</button> をしてください。</p><form data-f="forgot">
       <label class="f"><span>メールアドレス</span><input name="email" type="email" autocomplete="email" required></label>
       <div data-msg></div><p style="margin-top:20px"><button class="btn main wide">仮パスワードを送る</button></p></form>
       <button type="button" class="link" data-a="gate" data-v="login">ログインに戻る</button>`,
     sent: () => `<h2>メールをご確認ください</h2><p style="margin-top:10px">入力されたアドレスあてに、ログインのご案内をお送りしました。仮パスワードは24時間使えます。</p><p class="sub" style="margin-top:10px">届かないときは、迷惑メールのフォルダとアドレスの入力まちがいをご確認ください。続けて送るには2分ほど間をあけてください。</p><p style="margin-top:20px"><button type="button" class="btn main wide" data-a="gate" data-v="login">ログインへ進む</button></p>`,
+    resent: () => `<h2>再発行を受け付けました</h2><p style="margin-top:10px">このアドレスで会員登録されている場合だけ、仮パスワードのメールが届きます。</p><p class="msg info">まだ登録していないアドレスには届きません。はじめての方は会員登録をしてください。</p><p class="sub" style="margin-top:10px">届かないときは、迷惑メールのフォルダもご確認ください。続けて送るには2分ほど間をあけてください。</p><p style="margin-top:20px;display:grid;gap:8px"><button type="button" class="btn main wide" data-a="gate" data-v="login">ログインへ進む</button><button type="button" class="btn wide" data-a="gate" data-v="register">会員登録をする</button></p>`,
     change: () => `<h2>新しいパスワードを決めてください</h2><p class="sub">仮パスワードでログインしました。設定が終わると、すべての機能を使えます。</p><form data-f="change">
       ${pwField('newPassword', '新しいパスワード', 'new-password', '8文字以上で、英字と数字の両方を入れてください。')}${pwField('newPassword2', '新しいパスワード（確認）', 'new-password')}
       <div data-msg></div><p style="margin-top:20px"><button class="btn main wide">このパスワードに決める</button></p></form><button type="button" class="link" data-a="logout">ログアウト</button>`
@@ -436,8 +436,8 @@ function gateView() {
 
 const forms = {
   async login(f) { const r = await api('login', { email: f.email.value, password: f.password.value }); await signedIn(r); },
-  async register(f) { const agree = {}; AGREE.forEach((a) => { agree[a[0]] = f[a[0]].checked; }); await api('register', { nickname: f.nickname.value, email: f.email.value, website: f.website.value, agree }); S.gate = 'sent'; render(); window.scrollTo(0, 0); },
-  async forgot(f) { await api('forgot', { email: f.email.value }); S.gate = 'sent'; render(); },
+  async register(f) { const agree = {}; AGREE.forEach((a) => { agree[a[0]] = f[a[0]].checked; }); await api('register', { nickname: f.nickname.value, email: f.email.value, agree }); S.gate = 'sent'; render(); window.scrollTo(0, 0); },
+  async forgot(f) { await api('forgot', { email: f.email.value }); S.gate = 'resent'; render(); },
   async change(f) {
     if (f.newPassword.value !== f.newPassword2.value) throw new ApiError('INPUT', '確認用のパスワードが一致していません。');
     const forced = S.me.mustChange;

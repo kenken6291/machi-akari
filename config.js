@@ -8,7 +8,7 @@ window.APP_CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbwiND8Gl1dlmpuNuGoY1gYN6-UMyKcqMPqnaqv9tXU-vrY4wcHG0pEwL1Bb9DsjMybs/exec',
 
   // ログイン画面とメニューに表示されるバージョン
-  APP_VERSION: 'v1.1.1',
+  APP_VERSION: 'v1.1.2',
 
   APP_NAME: 'まちあかり',
 

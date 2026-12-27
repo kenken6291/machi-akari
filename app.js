@@ -430,7 +430,7 @@ function gateView() {
       ${pwField('newPassword', '新しいパスワード', 'new-password', '8文字以上で、英字と数字の両方を入れてください。')}${pwField('newPassword2', '新しいパスワード（確認）', 'new-password')}
       <div data-msg></div><p style="margin-top:20px"><button class="btn main wide">このパスワードに決める</button></p></form><button type="button" class="link" data-a="logout">ログアウト</button>`
   }[g];
-  return `<div class="gate"><section class="sky"><div class="wrap"><h1>近くの集まりを、一緒に探します。</h1><p class="lead">好きなことと都合を伝えると、AIが近所のイベントやサークルを選びます。自分で企画して、家族や友人に届けることもできます。</p></div>${town(demo, false)}<div style="height:44px;background:#17122f"></div></section>
+  return `<div class="gate"><section class="sky"><div class="wrap"><h1>近くの集まりを、一緒に探します。</h1><p class="lead"><b>${esc(APP)}</b>：好きなことと都合を伝えるとAIが近くのイベントや趣味サークルを探してくれて、自分の企画も家族や友人、地域の人と気軽に共有できる、出会いの広場です。</p></div>${town(demo, false)}<div style="height:44px;background:#17122f"></div></section>
     <div class="card">${READY ? '' : '<p class="msg" style="margin:0 0 16px">接続先が未設定です。config.js の GAS_URL に、デプロイしたURLを貼り付けてください。</p>'}${form()}</div><p class="ver">${esc(APP)} ${esc(VER)}</p></div>`;
 }
 

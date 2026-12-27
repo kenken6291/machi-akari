@@ -345,3 +345,15 @@ h1, h2, h3, .sky .lead { word-break: auto-phrase; text-wrap: balance; }
 .log .me { scroll-margin-top: 150px; }
 .dusk .ask { background: #2a2350; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
 .tags { align-items: center; }
+
+/* v1.2  ネットから探して登録 */
+.netbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .6); background: rgba(29, 26, 63, .55); color: #fff; font-weight: 700; font-size: .92rem; }
+.netbtn:hover { border-color: var(--lamp); color: var(--lamp); }
+.vis.v3 { grid-template-columns: repeat(3, 1fr); }
+.found { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 12px; }
+.found h3 { font-size: 1.08rem; }
+.found > p { margin-top: 8px; font-size: .95rem; }
+.found .src { font-size: .85rem; color: var(--sub); }
+.found .row { margin-top: 12px; }
+.gm { font-family: Roboto, Arial, sans-serif; font-size: .8rem; font-weight: 400; color: #5e5e5e; white-space: nowrap; margin-left: 6px; }
+.sug { width: 100%; height: 64px; border: 0; display: block; margin-top: 6px; }

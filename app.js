@@ -47,6 +47,7 @@ const esc = (v) => String(v === undefined || v === null ? '' : v).replace(/[&<>"
 const ICONS = {
   home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   mine: '<path d="M6 4h12v17l-6-4-6 4z"/>', chat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17v.1"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff: '<path d="M4 4l16 16M9.5 5.3A10 10 0 0112 5c6 0 10 7 10 7a18 18 0 01-3 3.6M6 7a17 17 0 00-4 5s4 7 10 7a9 9 0 004-1"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
@@ -475,6 +476,7 @@ function homeView() {
   const areas = Array.from(new Set(up.map((e) => e.area).filter(Boolean))).sort();
   return `<section class="sky"><div class="wrap"><p>${hi}、${esc(S.me.nickname)}さん</p><h1>どんな集まりを探していますか？</h1>
   <form class="heroask" data-f2="hero"><div>${vField('input', 'name="text" maxlength="300" autocomplete="off" aria-label="AIに相談する" placeholder="土曜に行ける会は？"', '')}</div><button class="btn coral">AIに相談</button></form>
+  <p style="margin-top:10px"><button type="button" class="netbtn" data-a="net">${ic('search')}ネットから探して登録する</button></p>
   <p class="lead" style="margin-top:14px">${S.events === null ? '街のあかりを集めています…' : up.length ? `いま、街に${up.length}件のあかりが灯っています。光る窓を押すと開きます。` : 'まだあかりのない街です。最初のひとつを灯してみませんか。'}</p></div>${town(up, true)}</section>
   <div class="wrap"><div id="pick"></div><h2 class="lh">企画をさがす</h2><div class="find">${vField('input', 'id="q" type="search" placeholder="名前や場所で絞り込む" aria-label="企画を絞り込む"', S.f.q)}</div>
   <div class="sels">${sel('cat', '趣味', CATS)}${sel('area', 'エリア', areas)}${sel('freq', '頻度', FREQS)}</div>
@@ -498,7 +500,7 @@ function drawList() {
 }
 /** 空き状況。定員があるときだけ残りの人数で判断します */
 function seat(e) {
-  if (isPast(e)) return '';
+  if (isPast(e) || e.source === 'web') return ''; // ほかの主催者の空き状況はわからないため出しません
   const left = e.capacity ? Number(e.capacity) - e.goingCount : Infinity;
   return left <= 0 ? '<span class="seat full">満員</span>' : left <= Math.max(1, Math.ceil(e.capacity * 0.2)) ? `<span class="seat few">残り${left}人</span>` : '<span class="seat">参加できます</span>';
 }
@@ -507,7 +509,7 @@ function todayPick() {
   const all = S.events || [], liked = new Set(all.filter((e) => e.myStatus || e.mine).map((e) => e.category)), soon = Date.parse(S.today) + 14 * 864e5, home = (S.me.area || '').trim();
   let best = null, top = -1;
   upcoming().forEach((e) => {
-    if (e.mine || e.myStatus || (e.capacity && e.goingCount >= Number(e.capacity))) return;
+    if (e.mine || e.myStatus || (e.source !== 'web' && e.capacity && e.goingCount >= Number(e.capacity))) return;
     const near = home && e.area && (home.indexOf(e.area) >= 0 || e.area.indexOf(home) >= 0), like = e.category !== 'その他' && liked.has(e.category), close = e.date && e.date >= S.today && Date.parse(e.date) <= soon;
     let h = 7; for (const c of S.today + e.id) h = (h * 31 + c.charCodeAt(0)) % 9973;
     const p = (e.invited ? 4 : 0) + (like ? 2 : 0) + (near ? 2 : 0) + (close ? 1 : 0) + h / 9973;
@@ -521,7 +523,7 @@ function picture(e) { return e.photos.length ? `<img data-p="${esc(e.photos[0])}
 function card(e) {
   const d = e.date && !(e.kind === 'circle' && e.date < S.today) ? dayOf(e.date) : null, far = km(e);
   return `<article class="ev"><button type="button" class="pic" data-a="open" data-id="${esc(e.id)}" tabindex="-1" aria-hidden="true">${picture(e)}${d ? `<span class="day ${d.w === 0 ? 'sun' : d.w === 6 ? 'sat' : ''}"><span>${d.m}月</span><b>${d.d}</b><span>${YOBI[d.w]}曜</span></span>` : ''}</button>
-  <div class="in"><p class="tagline"><span>${e.kind === 'circle' ? 'サークル' : 'イベント'}</span><span>${esc(e.category)}</span>${e.invited ? '<b>あなたに届きました</b>' : ''}${e.mine ? '<b>自分の企画</b>' : ''}</p><h3><button type="button" data-a="open" data-id="${esc(e.id)}">${esc(e.title)}</button></h3>
+  <div class="in"><p class="tagline"><span>${e.kind === 'circle' ? 'サークル' : 'イベント'}</span><span>${esc(e.category)}</span>${e.invited ? '<b>あなたに届きました</b>' : ''}${e.mine ? '<b>自分の企画</b>' : ''}${e.source === 'web' ? '<span>ネットから紹介</span>' : ''}</p><h3><button type="button" data-a="open" data-id="${esc(e.id)}">${esc(e.title)}</button></h3>
   <div class="meta"><div>${ic('cal')}<span>${esc(whenText(e))}</span></div>${e.place ? `<div>${ic('pin')}<span>${esc(e.place)}${far < Infinity ? `（約${far < 10 ? far.toFixed(1) : Math.round(far)}km）` : ''}</span></div>` : ''}</div>${e.tags.length || e.frequency ? `<div class="tags" style="margin-top:10px">${[e.frequency].concat(e.tags).filter(Boolean).slice(0, 3).map((t) => `<span class="tag plain">${esc(t)}</span>`).join('')}</div>` : ''}</div>
   <div class="foot"><span>${seat(e)} ${e.goingCount ? `${e.goingCount}人が参加予定` : e.interestedCount ? `${e.interestedCount}人が気になる` : ''}</span><button type="button" class="btn small line" data-a="share" data-id="${esc(e.id)}">${ic('share')}LINEで共有</button></div></article>`;
 }
@@ -604,18 +606,19 @@ function detail(e) {
   const guest = !S.me, em = e.earthUrl ? embed(e.earthUrl) : '';
   return `${e.photos.length ? `<div class="gal">${e.photos.map((p, i) => `<div><img data-p="${esc(p)}" data-full="${esc(p)}" alt="${esc(e.title)}の写真${i + 1}"></div>`).join('')}</div>` : ''}<div class="db det">
   <p class="tagline"><span>${e.kind === 'circle' ? 'サークル' : 'イベント'}</span><span>${esc(e.category)}</span>${e.invited ? '<b>あなたに届きました</b>' : ''}</p><h1>${esc(e.title)}</h1>
-  <div class="meta"><div>${ic('cal')}<span>${esc(whenText(e))}${isPast(e) ? '（終了しました）' : ''}</span></div>${e.place || e.address ? `<div>${ic('pin')}<span>${esc(e.place)}${e.address ? `<br><span class="sub">${esc(e.address)}</span>` : ''}</span></div>` : ''}${e.fee ? `<div>${ic('yen')}<span>${esc(e.fee)}</span></div>` : ''}<div>${ic('people')}<span>参加予定 ${e.goingCount}人${e.capacity ? `（定員 ${esc(e.capacity)}人）` : ''}、気になる ${e.interestedCount}人</span></div><div>${ic('user')}<span>主催 ${esc(e.host.nickname)}</span></div></div>
+  <div class="meta"><div>${ic('cal')}<span>${esc(whenText(e))}${isPast(e) ? '（終了しました）' : ''}</span></div>${e.place || e.address ? `<div>${ic('pin')}<span>${esc(e.place)}${e.address ? `<br><span class="sub">${esc(e.address)}</span>` : ''}</span></div>` : ''}${e.fee ? `<div>${ic('yen')}<span>${esc(e.fee)}</span></div>` : ''}<div>${ic('people')}<span>参加予定 ${e.goingCount}人${e.capacity ? `（定員 ${esc(e.capacity)}人）` : ''}、気になる ${e.interestedCount}人</span></div><div>${ic('user')}<span>${e.source === 'web' ? '紹介した人' : '主催'} ${esc(e.host.nickname)}</span></div></div>
   <div class="tags" style="margin-top:12px">${seat(e)}${[e.frequency].concat(e.tags).filter(Boolean).map((t) => `<span class="tag plain">${esc(t)}</span>`).join('')}</div>
   ${e.mine ? `<div style="margin-top:18px"><b>公開範囲</b>${visButtons(e)}${visNote(e)}</div>` : ''}
   <div class="act">${!guest && !e.mine && !isPast(e) ? `<button type="button" class="btn ${e.myStatus === 'going' ? 'lamp' : 'main'}" data-a="join" data-v="going">${e.myStatus === 'going' ? '参加予定です（取り消す）' : '参加する'}</button><button type="button" class="btn ${e.myStatus === 'interested' ? 'lamp' : ''}" data-a="join" data-v="interested">${e.myStatus === 'interested' ? '気になる登録中（外す）' : '気になる'}</button>` : ''}
   <button type="button" class="btn" data-a="narrate">${ic('sound')}紹介を聞く</button><button type="button" class="btn line" data-a="share" data-id="${esc(e.id)}">${ic('share')}LINEなどで共有</button>${e.mine ? `<button type="button" class="btn" data-a="edit" data-id="${esc(e.id)}">${ic('edit')}編集</button>` : ''}</div>
+  ${e.source === 'web' ? `<p class="msg info">ネットで見つけた催しの紹介です。日時や申し込みは、必ず${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">元のページ</a>` : '主催者の案内'}で確かめてください。ここで「参加する」を押しても、主催者への申し込みにはなりません。</p>` : ''}
   ${guest ? '<p class="msg info">参加やコメントをするには、無料の会員登録が必要です。 <button type="button" class="link" data-a="gate" data-v="register" style="padding:0">会員登録へ</button></p>' : ''}
   ${e.description ? `<p class="text">${esc(e.description)}</p>` : ''}${e.link ? `<p style="margin-top:12px"><a href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">参考リンクを開く</a></p>` : ''}
   ${e.earthUrl ? `<h3>空から見る</h3>${em ? `<iframe class="frame" src="${esc(em)}" title="会場の空撮動画" allow="fullscreen" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>` : `<a class="btn" href="${esc(e.earthUrl)}" target="_blank" rel="noopener noreferrer">${ic('globe')}Google Earthで見る</a>`}` : ''}
   ${e.place || e.address || e.lat ? `<h3>会場の場所</h3><div class="row"><button type="button" class="chip" data-a="map" data-v="" aria-pressed="true">地図</button><button type="button" class="chip" data-a="map" data-v="1" aria-pressed="false">上空から</button><a class="btn small" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.address || e.place || e.lat + ',' + e.lng)}">地図アプリで開く</a></div><iframe class="frame" data-map src="${esc(mapSrc(e))}" title="会場の地図" loading="lazy"></iframe>` : ''}
   ${e.mine ? earthTools(e) : ''}
   ${!guest ? `<h3>参加する人</h3>${e.members && e.members.length ? `<div class="tags">${e.members.map((m) => `<span class="tag plain">${esc(m.nickname)}${m.status === 'interested' ? '（気になる）' : ''}</span>`).join('')}</div>` : '<p class="sub">まだいません。</p>'}
-  <h3>ひとこと</h3>${(e.comments || []).map((c) => `<div class="cm"><div><b>${esc(c.nickname)}</b>${c.isHost ? ' <span class="badge">主催</span>' : ''} <span class="sub">${esc(new Date(c.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span><p>${esc(c.body)}</p></div>${c.canDelete ? `<button type="button" class="icon" data-a="uncomment" data-id="${esc(c.id)}" aria-label="コメントを削除">${ic('trash')}</button>` : ''}</div>`).join('') || '<p class="sub">質問や参加の一言を書いてみましょう。</p>'}
+  <h3>ひとこと</h3>${(e.comments || []).map((c) => `<div class="cm"><div><b>${esc(c.nickname)}</b>${c.isHost ? ` <span class="badge">${e.source === 'web' ? '紹介' : '主催'}</span>` : ''} <span class="sub">${esc(new Date(c.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span><p>${esc(c.body)}</p></div>${c.canDelete ? `<button type="button" class="icon" data-a="uncomment" data-id="${esc(c.id)}" aria-label="コメントを削除">${ic('trash')}</button>` : ''}</div>`).join('') || '<p class="sub">質問や参加の一言を書いてみましょう。</p>'}
   <form data-comment style="margin-top:10px">${vField('textarea', 'name="body" maxlength="500" style="min-height:76px" aria-label="コメント" placeholder="はじめてですが参加できますか？"', '')}<p style="margin-top:8px"><button class="btn main">コメントする</button></p></form>` : ''}
   ${e.mine ? '' : `<p style="margin-top:24px"><button type="button" class="link sub" data-a="report" data-id="${esc(e.id)}">この企画を通報する</button></p>`}</div>`;
 }
@@ -672,12 +675,12 @@ const redrawShare = () => $$('dialog').forEach((d) => d.redraw && d.redraw());
 /* ============================================================
  * 企画をつくる・編集
  * ========================================================== */
-const BLANK = { kind: 'event', title: '', category: '', date: '', startTime: '', endDate: '', endTime: '', schedule: '', place: '', address: '', lat: '', lng: '', fee: '', capacity: '', description: '', link: '', earthUrl: '', earthProjectUrl: '', frequency: '', tags: [], visibility: 'private', photos: [], sharedWith: [] };
+const BLANK = { kind: 'event', title: '', category: '', date: '', startTime: '', endDate: '', endTime: '', schedule: '', place: '', address: '', lat: '', lng: '', fee: '', capacity: '', description: '', link: '', earthUrl: '', earthProjectUrl: '', frequency: '', tags: [], source: '', visibility: 'private', photos: [], sharedWith: [] };
 function editor(src, fromAi) {
   const e = Object.assign({}, BLANK, src); let photos = e.photos.map((id) => ({ id })), shared = (e.sharedWith || []).slice(), dirty = !!fromAi, placeWas = e.place + '|' + e.address;
   const fld = (n, label, attr, hint) => `<label class="f"><span>${label}${hint ? ` <small>${hint}</small>` : ''}</span><input name="${n}" value="${esc(e[n])}" ${attr || ''}></label>`;
   const d = dialog(`${head(e.id ? '企画を編集' : '企画をつくる')}<form class="db" data-ed novalidate>
-    <div class="photoai"><h3>写真から自動で入力</h3><p>チラシや会場の写真を選ぶと、AIがタイトルや日時を読み取って下の欄に入れます。</p><div class="row"><label class="btn lamp">${ic('cam')}撮影する<input type="file" accept="image/*" capture="environment" data-read></label><label class="btn">${ic('img')}写真を選ぶ<input type="file" accept="image/*" data-read></label></div></div><div data-aimsg aria-live="polite"></div>
+    <div class="photoai"><h3>写真から自動で入力</h3><p>チラシや会場の写真を選ぶと、AIがタイトルや日時を読み取って下の欄に入れます。</p><div class="row"><label class="btn lamp">${ic('cam')}撮影する<input type="file" accept="image/*" capture="environment" data-read></label><label class="btn">${ic('img')}写真を選ぶ<input type="file" accept="image/*" data-read></label></div><p style="margin-top:12px"><button type="button" class="netbtn" data-net>${ic('search')}ネットから探して入力する</button></p></div><div data-aimsg aria-live="polite"></div>
     <fieldset class="f"><legend>種類</legend><div class="row"><label class="row"><input type="radio" name="kind" value="event">イベント</label><label class="row" style="margin-left:16px"><input type="radio" name="kind" value="circle">趣味サークル</label></div></fieldset>
     <label class="f" for="edtitle"><span>タイトル <small>必須</small></span></label>${vField('input', 'id="edtitle" name="title" maxlength="80" required', e.title)}
     <label class="f"><span>分類</span><select name="category"><option value="">選んでください</option>${CATS.map((c) => `<option ${c === e.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
@@ -689,7 +692,8 @@ function editor(src, fromAi) {
     <label class="f" for="eddesc"><span>紹介文</span></label>${vField('textarea', 'id="eddesc" name="description" maxlength="4000" rows="6"', e.description)}<p style="margin-top:8px"><button type="button" class="btn small" data-desc>AIに紹介文を書いてもらう</button></p>
     <div class="f"><span>写真 <small>4枚まで</small></span><div class="pics" data-pics></div><p style="margin-top:8px"><label class="btn small">${ic('plus')}写真を追加<input type="file" accept="image/*" multiple data-add></label></p></div>
     <fieldset class="f"><legend>見られる人</legend><div class="vis">${Object.keys(VIS).map((k) => `<label><input type="radio" name="visibility" value="${k}">${ic(VIS[k].icon)}${VIS[k].name}</label>`).join('')}</div><p class="visnote" data-vn></p><div data-shared></div></fieldset>
-    <details><summary>リンク、会場の位置、空撮動画</summary>${fld('link', '参考リンク', 'type="url" placeholder="https://"')}
+    <label class="check" style="margin-top:18px"><input type="checkbox" name="source" value="web" ${e.source === 'web' ? 'checked' : ''}><span><b>ほかの人が主催する催しを紹介する</b><p>自分は「主催」ではなく「紹介した人」と表示されます。</p></span></label>
+    <details ${fromAi && e.link ? 'open' : ''}><summary>リンク、会場の位置、空撮動画</summary>${fld('link', '参考リンク', 'type="url" placeholder="https://"')}
       <p class="f"><span>会場の位置</span></p><p class="sub">空欄なら、住所や場所の名前から自動で調べます。</p><div class="two">${fld('lat', '緯度', 'inputmode="decimal"')}${fld('lng', '経度', 'inputmode="decimal"')}</div><div class="row" style="margin-top:8px"><button type="button" class="btn small" data-geo>住所から調べる</button><button type="button" class="btn small" data-here>いまいる場所</button></div>
       ${fld('earthUrl', '空撮動画のリンク', 'type="url" placeholder="https://youtu.be/..."', 'YouTube、Drive、Vimeo、Google Earth')}${fld('earthProjectUrl', 'Earth Studioプロジェクトのリンク', 'type="url" placeholder="https://drive.google.com/..."', '自分だけに表示')}</details>
     ${e.id ? '<p style="margin-top:24px"><button type="button" class="btn warn" data-del>この企画を削除</button></p>' : ''}</form>
@@ -703,10 +707,10 @@ function editor(src, fromAi) {
     $('[data-shared]', d).innerHTML = v === 'selected' ? `<div class="row" style="margin-top:8px"><div class="tags">${shared.map((m) => `<span class="tag">${esc(m.nickname)}<button type="button" data-rms="${m.id}" aria-label="${esc(m.nickname)}さんを外す">${ic('x')}</button></span>`).join('') || '<span class="sub">まだ誰も選んでいません</span>'}</div><button type="button" class="btn small" data-pick>会員を選ぶ</button></div>` : '';
     $('[data-save]', d).textContent = v === 'private' ? '非公開で保存' : `「${VIS[v].name}」に公開して保存`;
   };
-  const values = () => { const o = {}; Object.keys(BLANK).forEach((k) => { if (f.elements[k]) o[k] = f.elements[k].value; }); o.tags = $$('[name=tags]:checked', f).map((i) => i.value); return o; };
+  const values = () => { const o = {}; Object.keys(BLANK).forEach((k) => { if (f.elements[k]) o[k] = f.elements[k].value; }); o.tags = $$('[name=tags]:checked', f).map((i) => i.value); o.source = f.source.checked ? 'web' : ''; return o; };
   const say = (t, c) => { $('[data-aimsg]', d).innerHTML = t ? `<p class="msg ${c || 'info'}">${esc(t)}</p>` : ''; };
   drawPics(); drawVis();
-  if (fromAi) { say('AIの下書きを入れました。日時や場所を確認し、足りないところを補ってください。'); $$('input,select,textarea', f).forEach((i) => { if (i.name in BLANK && src[i.name] && i.type !== 'radio' && i.type !== 'checkbox') i.classList.add('filled'); }); }
+  if (fromAi) { say((!src.title ? '場所を入れました。タイトルや日時を決めてください。' : src.source === 'web' ? '元のページから下書きを入れました。日時や申込方法を、ページと見比べてください。' : 'AIの下書きを入れました。日時や場所を確認し、足りないところを補ってください。') + (src.notes || '')); $$('input,select,textarea', f).forEach((i) => { if (i.name in BLANK && src[i.name] && i.type !== 'radio' && i.type !== 'checkbox') i.classList.add('filled'); }); }
 
   f.addEventListener('submit', (ev) => ev.preventDefault());
   f.addEventListener('input', (ev) => { dirty = true; if (ev.isTrusted) ev.target.classList.remove('filled'); if ((ev.target.name === 'place' || ev.target.name === 'address') && f.place.value + '|' + f.address.value !== placeWas) { f.lat.value = ''; f.lng.value = ''; } });
@@ -716,17 +720,22 @@ function editor(src, fromAi) {
     if (t.hasAttribute('data-add')) { const files = Array.from(t.files); t.value = ''; dirty = true; await busy(null, async () => { for (const x of files) { if (photos.length >= 4) { toast('写真は4枚までです。'); break; } photos.push(await readImage(x)); drawPics(); } }); }
     if (t.hasAttribute('data-read')) { const file = t.files[0]; t.value = ''; if (file) readFlyer(file); }
   });
+  /** 読み取った下書きをフォームへ。入力済みの欄は、本人に確かめてから置き換えます */
+  function fill(draft, from) {
+    const cur = values(), clash = Object.keys(draft).some((k) => k !== 'kind' && k !== 'category' && k !== 'tags' && k !== 'source' && draft[k] && cur[k] && cur[k] !== draft[k]);
+    const over = !clash || window.confirm(`入力済みの欄を、${from}から読み取った内容で置き換えますか？\n「キャンセル」を選ぶと、空いている欄だけに入れます。`);
+    let n = 0;
+    Object.keys(draft).forEach((k) => { const el = f.elements[k], v = draft[k]; if (!el || !v) return; if (k === 'source') { el.checked = v === 'web'; return; } if (k === 'tags') { $$('[name=tags]', f).forEach((i) => { if (v.indexOf(i.value) >= 0) i.checked = true; }); return; } if (k === 'kind') { el.value = v; return; } if (el.value && el.value !== v && !over) return; el.value = v; el.classList.add('filled'); n++; });
+    if (f.place.value + '|' + f.address.value !== placeWas) { f.lat.value = ''; f.lng.value = ''; }
+    dirty = true; return n;
+  }
   async function readFlyer(file) {
     const labels = $$('.photoai .btn', d); labels.forEach((b) => { b.style.pointerEvents = 'none'; b.style.opacity = .5; });
     dirty = true; say('写真を読み取っています。少しお待ちください…');
     try {
       const p = await readImage(file); if (photos.length < 4) { photos.push(p); drawPics(); }
       const r = await api('aiReadPhoto', { image: p.full, mode: S.mode, thinking: S.think }); if (!d.isConnected) return;
-      const cur = values(), clash = Object.keys(r.draft).some((k) => k !== 'kind' && k !== 'category' && k !== 'tags' && r.draft[k] && cur[k] && cur[k] !== r.draft[k]);
-      const over = !clash || window.confirm('入力済みの欄を、写真から読み取った内容で置き換えますか？\n「キャンセル」を選ぶと、空いている欄だけに入れます。');
-      let n = 0;
-      Object.keys(r.draft).forEach((k) => { const el = f.elements[k], v = r.draft[k]; if (!el || !v) return; if (k === 'tags') { $$('[name=tags]', f).forEach((i) => { if (v.indexOf(i.value) >= 0) i.checked = true; }); return; } if (k === 'kind') { el.value = v; return; } if (el.value && el.value !== v && !over) return; el.value = v; el.classList.add('filled'); n++; });
-      if (f.place.value + '|' + f.address.value !== placeWas) { f.lat.value = ''; f.lng.value = ''; }
+      const n = fill(r.draft, '写真');
       say(n ? `${n}か所に入力しました。色のついた欄を確認してください。${r.notes}` : 'この写真からは内容を読み取れませんでした。文字がはっきり写るように撮ってみてください。');
     } catch (x) { say(x instanceof ApiError ? x.message : '写真を読み取れませんでした。', ' '); }
     finally { labels.forEach((b) => { b.style.pointerEvents = ''; b.style.opacity = ''; }); }
@@ -737,6 +746,7 @@ function editor(src, fromAi) {
     if (b.dataset.rmp) { photos.splice(Number(b.dataset.rmp), 1); dirty = true; drawPics(); }
     if (b.dataset.rms) { shared = shared.filter((m) => m.id !== b.dataset.rms); dirty = true; drawVis(); }
     if (b.hasAttribute('data-pick')) pick();
+    if (b.hasAttribute('data-net')) explorer({ q: f.title.value }, (x) => { const n = fill(x, '選んだページ'); say(`${n}か所に入力しました。元のページと見比べて確認してください。${x.notes || ''}`); d.scrollTop = 0; });
     if (b.hasAttribute('data-desc')) busy(b, async () => { const r = await api('aiDescribe', { event: values(), mode: S.mode, thinking: S.think }); f.description.value = r.description; f.description.classList.add('filled'); dirty = true; });
     if (b.hasAttribute('data-geo')) busy(b, async () => { const r = await api('geocode', { q: f.address.value || f.place.value }); f.lat.value = r.lat; f.lng.value = r.lng; placeWas = f.place.value + '|' + f.address.value; dirty = true; toast(`見つかりました: ${r.address}`); });
     if (b.hasAttribute('data-here')) busy(b, async () => { const p = await here(); f.lat.value = p.lat.toFixed(6); f.lng.value = p.lng.toFixed(6); placeWas = f.place.value + '|' + f.address.value; dirty = true; });
@@ -752,6 +762,57 @@ function editor(src, fromAi) {
     });
   });
 }
+/* ============================================================
+ * ネットから探して登録（Google検索 / Googleマップ / URL）
+ * 検索結果は保存せず、選んだ1件だけを下書きにします
+ * ========================================================== */
+function explorer(init, done) {
+  let where = 'web', pos = null, res = null, run = 0;
+  const d = dialog(`${head('ネットから探して登録')}<div class="db"><div class="vis v3" role="group" aria-label="探し方">${[['web', 'globe', 'Webサイト'], ['maps', 'pin', 'Googleマップ'], ['url', 'link', 'URLから']].map((x) => `<button type="button" data-w="${x[0]}">${ic(x[1])}${x[2]}</button>`).join('')}</div>
+    <form data-ex></form><div data-res aria-live="polite"></div></div>`, { onClose() { run++; } });
+  const f = $('[data-ex]', d), box = $('[data-res]', d); let q = init.q || '', area = S.me.area || '', url = '', period = '';
+  const keep = () => { if (f.q) { q = f.q.value; area = f.area.value; } if (f.period) period = f.period.value; if (f.url) url = f.url.value; };
+  function form() {
+    voice.stop(); $$('[data-w]', d).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.w === where))); box.innerHTML = ''; res = null;
+    f.innerHTML = where === 'url' ? `<label class="f"><span>催しのページのURL</span><input name="url" type="url" inputmode="url" required maxlength="1500" placeholder="https://" value="${esc(url)}"></label><p class="sub" style="margin-top:6px">チラシのPDFや、催しの一覧ページも読めます。会員限定のページとSNSは読めないことがあります。</p><p style="margin-top:14px"><button class="btn coral wide" data-go>ページを読み取る</button></p>`
+      : `<label class="f" for="exq"><span>${where === 'maps' ? 'どんな場所？' : '探したいこと'}</span></label>${vField('input', `id="exq" name="q" required maxlength="200" placeholder="${where === 'maps' ? '読書会ができる静かなカフェ' : '親子で参加できる星空観察会'}"`, q)}
+      <div class="${where === 'web' ? 'two' : ''}"><label class="f"><span>エリア</span><input name="area" maxlength="60" placeholder="市区町村や駅名" value="${esc(area)}"></label>${where === 'web' ? `<label class="f"><span>時期</span><select name="period">${[['', '3か月以内'], ['weekend', '今週末'], ['month', '今月中'], ['next', '来月']].map((x) => `<option value="${x[0]}" ${x[0] === period ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>` : ''}</div>
+      ${where === 'maps' ? `<p style="margin-top:8px"><button type="button" class="btn small" data-pos>${ic('pin')}${pos ? 'いまいる場所のまわりを探します' : 'いまいる場所を使う'}</button></p>` : ''}<p style="margin-top:14px"><button class="btn coral wide" data-go>${where === 'maps' ? 'Googleマップで探す' : 'Webサイトから探す'}</button></p>`;
+  }
+  const src = (s, m) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>${m ? '<span class="gm" translate="no">Google Maps</span>' : ''}`;
+  function draw() {
+    const m = res.where === 'maps';
+    box.innerHTML = (res.items.length ? `<p class="msg info">AIが探した候補です。まちがいや古い情報が混ざることがあるので、登録する前に元のページを確かめてください。</p>${res.items.map((x, i) => `<article class="found"><h3>${esc(x.title)}</h3><div class="meta">${x.when ? `<div>${ic('cal')}<span>${esc(x.when)}</span></div>` : ''}${x.place ? `<div>${ic('pin')}<span>${esc(x.place)}</span></div>` : ''}</div>${x.about ? `<p>${esc(x.about)}</p>` : ''}<p class="src">出典 ${(x.sources.length ? x.sources : [{ url: x.url, title: x.url.replace(/^https?:\/\/([^/]+).*$/, '$1') }]).map((s) => src(s, m)).join('、')}</p>
+      <div class="row">${m ? `<button type="button" class="btn small main" data-pl="${i}">この場所で企画する</button><button type="button" class="btn small" data-at="${i}">ここの催しを探す</button>` : x.url ? `<button type="button" class="btn small main" data-rd="${i}">この催しを登録する</button>` : ''}</div></article>`).join('')}` : '<p class="msg info">条件に合うものは見つかりませんでした。言葉を短くするか、エリアや時期を広げてみてください。</p>')
+      + (res.suggestions.length ? '<p class="sub" style="margin-top:18px">Googleで続けて検索</p><div data-sug></div>' : '');
+    // Googleの検索候補は規約で表示が必要です。安全のため、隔離した枠の中に表示します
+    res.suggestions.forEach((h) => { const fr = document.createElement('iframe'); fr.className = 'sug'; fr.title = 'Googleの検索候補'; fr.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox'); fr.srcdoc = `<base target="_blank"><body style="margin:0">${h}</body>`; $('[data-sug]', box).append(fr); });
+  }
+  const finish = (x) => { d.shut(true); done(x); };
+  function choose(r) {
+    if (r.drafts.length === 1) return finish(Object.assign(r.drafts[0], { notes: r.notes }));
+    box.innerHTML = `<p style="margin-top:20px"><b>${r.drafts.length}件見つかりました。登録するものを選んでください。</b></p>${r.drafts.map((x, i) => `<article class="found"><h3>${esc(x.title)}</h3><p class="sub">${esc(whenText(x))}${x.place ? '、' + esc(x.place) : ''}${isPast(x) ? '（終了しています）' : ''}</p><div class="row"><button type="button" class="btn small main" data-dr="${i}">これを登録する</button></div></article>`).join('')}`;
+    $$('[data-dr]', box).forEach((b) => { b.onclick = () => finish(Object.assign(r.drafts[b.dataset.dr], { notes: r.notes })); });
+  }
+  const read = (b, u, hint) => busy(b, async () => { const id = ++run; const r = await api('readPage', { url: u, hint, mode: S.mode, thinking: S.think }); if (id === run) choose(r); });
+  function search(b) {
+    return busy(b, async () => {
+      const id = ++run; voice.stop(); box.innerHTML = '<p class="sub" style="padding:20px 0">探しています。30秒ほどかかることがあります…</p>';
+      try { const r = await api('explore', Object.assign({ where, q, area, period, mode: S.mode, thinking: S.think }, where === 'maps' && pos ? pos : {})); if (id !== run) return; res = r; draw(); }
+      catch (e) { if (id === run) box.innerHTML = `<p class="msg" role="alert">${esc(e instanceof ApiError ? e.message : '検索できませんでした。')}</p>`; if (!(e instanceof ApiError)) throw e; }
+    });
+  }
+  f.addEventListener('submit', (e) => { e.preventDefault(); keep(); const b = $('[data-go]', f); if (where === 'url') read(b, url.trim(), ''); else search(b); });
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.w) { keep(); run++; where = b.dataset.w; form(); }
+    if (b.hasAttribute('data-pos')) busy(b, async () => { pos = pos ? null : await here(); keep(); form(); });
+    if (b.dataset.rd) { const x = res.items[b.dataset.rd]; read(b, x.url, x.title); }
+    if (b.dataset.pl) { const x = res.items[b.dataset.pl]; finish({ place: x.title, link: x.url.length <= 500 ? x.url : '' }); }
+    if (b.dataset.at) { q = res.items[b.dataset.at].title + 'の催し'; where = 'web'; form(); search($('[data-go]', f)); }
+  });
+  form();
+}
 const here = () => new Promise((ok, ng) => { if (!navigator.geolocation) return ng(new ApiError('GEO', 'この端末では位置情報を使えません。')); navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ng(new ApiError('GEO', '位置情報を使えませんでした。ブラウザの設定で許可してください。')), { timeout: 15000, maximumAge: 300000 }); });
 
 /* ============================================================
@@ -766,7 +827,7 @@ function aiView() {
 function bubble(m, i) {
   if (m.role === 'user') return `<div class="me">${esc(m.text)}</div>`;
   return `<div class="bot">${m.conditions && m.conditions.length ? `<p class="cond">${m.conditions.map(esc).join('、')} で探しました</p>` : ''}${md(m.text)}${(m.events || []).map((e) => `<button type="button" class="hit" data-a="open" data-id="${esc(e.id)}"><span class="th">${picture(e)}</span><span class="tx"><b>${esc(e.title)}</b><span>${esc(whenText(e))}${e.place ? '<br>' + esc(e.place) : ''}</span>${e.reason ? `<span class="rs">${esc(e.reason)}</span>` : ''}${seat(e)}</span></button>`).join('')}
-  <div class="foot">${m.draft ? `<button type="button" class="btn small lamp" data-a="usedraft" data-i="${i}">「${esc(m.draft.title)}」を企画にする</button>` : ''}<button type="button" class="btn small" data-a="readchat" data-i="${i}">${ic('sound')}読み上げ</button>${m.note ? `<span class="sub">${esc(m.note)}</span>` : ''}</div></div>`;
+  <div class="foot">${m.draft ? `<button type="button" class="btn small lamp" data-a="usedraft" data-i="${i}">「${esc(m.draft.title)}」を企画にする</button>` : ''}<button type="button" class="btn small" data-a="readchat" data-i="${i}">${ic('sound')}読み上げ</button><button type="button" class="btn small" data-a="net" data-i="${i}">${ic('search')}ネットでも探す</button>${m.note ? `<span class="sub">${esc(m.note)}</span>` : ''}</div></div>`;
 }
 /** 返答の表示用。文字をすべてエスケープしてから、最低限の書式だけを付けます */
 function md(src) {
@@ -833,6 +894,7 @@ const GUIDE = [
   ['はじめる（会員登録）', '<ol><li>ログイン画面の「はじめての方」を押します。</li><li>ニックネームとメールアドレスを入れ、4つの項目を読んで同意のチェックを入れます。</li><li>メールで届いた仮パスワードでログインします。使えるのは24時間です。</li><li>新しいパスワードを決めると、すべての機能を使えます。</li></ol><p>パスワードを忘れたときは「パスワードをお忘れの方」から、新しい仮パスワードを受け取れます。目のマークを押すと、入力中のパスワードを確認できます。</p>'],
   ['企画をつくる', '<ol><li>「つくる」（パソコンでは「企画をつくる」）を押します。</li><li>タイトルを入れます。ほかの欄は、決まっているものだけで大丈夫です。</li><li>下の「非公開で保存」を押します。</li></ol><p>つくった企画は、自分で変えるまで誰にも見えません。</p>'],
   ['写真から自動で入力する', '<ol><li>企画をつくる画面の一番上で「撮影する」か「写真を選ぶ」を押します。</li><li>AIがチラシの文字を読み、タイトル、日時、場所、紹介文などを入れます。</li><li>色のついた欄を見て、まちがいを直してから保存します。</li></ol><p>読み取りは完全ではありません。特に日付と時刻は、必ず写真と見比べてください。</p>'],
+  ['ネットから探して登録する', '<ol><li>「見つける」の上か、企画をつくる画面の「ネットから探して」を押します。</li><li>探し方を選びます。<b>Webサイト</b>は催しやサークル、<b>Googleマップ</b>は会場にできる場所、<b>URLから</b>は見たいページが決まっているときに使います。</li><li>候補の「出典」を開いて内容を確かめ、「この催しを登録する」を押します。</li><li>元のページを読み取った下書きが入ります。日時や申込方法を見比べ、直してから保存します。</li></ol><p>登録した催しも、最初は非公開です。ほかの人が主催する催しには「紹介した人」としてあなたの名前が出ます。アプリの「参加する」は仲間への意思表示なので、申し込みは元のページで行ってください。</p>'],
   ['声で入力する', '<p>マイクのマークがある欄では、話した言葉がそのまま文字になります。考えて黙っていても終わりません。<b>「停止」を押すまで聞き続けます。</b></p><p>はじめて使うときは、マイクの使用を許可してください。LINEの中で開いているときは使えないことがあるので、ChromeやSafariで開き直してください。</p>'],
   ['見られる人を選ぶ', '<table class="vt"><tr><th>非公開</th><td>自分だけ。最初はこの状態です。</td></tr><tr><th>指定した人</th><td>選んだ会員だけ。家族や友人など、何人でも選べます。</td></tr><tr><th>会員全体</th><td>登録会員なら誰でも。</td></tr><tr><th>誰でも</th><td>URLを知っていれば、会員でない人もログインなしで見られます。</td></tr></table><p style="margin-top:10px">「自分の企画」の一覧にある4つのボタンを押すと、すぐに切り替わります。まちがえたら「元に戻す」を押してください。</p>'],
   ['家族や友人だけに見せる', '<ol><li>相手にも会員登録をしてもらい、マイページの「会員コード」を教えてもらいます。</li><li>自分の企画で「指定した人」を押し、ニックネームかコードで探します。</li><li>相手にチェックを入れて「決める」を押します。</li></ol><p>「リストに追加」で家族、友人、仲間に分けておくと、次からは「家族を全員選ぶ」のようにまとめて選べます。名前の横の×で外せます。</p>'],
@@ -857,6 +919,7 @@ const act = {
   mic: (b) => voice.toggle($('textarea,input', b.parentElement)),
   micstop: () => voice.stop(),
   new: () => editor(BLANK),
+  net: (b) => explorer({ q: b.dataset.i ? S.chat.slice(0, b.dataset.i).filter((m) => m.role === 'user').map((m) => m.text).pop() : '' }, (d) => editor(d, true)),
   open: (b) => openEvent(b.dataset.id),
   edit: (b) => busy(b, async () => { const r = await api('getEvent', { id: b.dataset.id }); $$('dialog').forEach((d) => { if ($('[data-det]', d)) d.shut(true); }); editor(r.event); }),
   share: (b) => share(b.dataset.id),

@@ -21,9 +21,7 @@ const VIS = {
 };
 const MODES = {
   auto:   { name: '自動モード', note: 'ニーズに合わせて切り替えます' },
-  helium: { name: '日々の暮らしをサポート', note: 'ヘリウム', isNew: true },
-  neon:   { name: '詳細な分析', note: 'Neon' },
-  carbon: { name: 'コードと複雑な作業', note: 'Carbon', lock: true }
+  helium: { name: '日々の暮らしをサポート', note: 'ヘリウム', isNew: true }
 };
 const THINK = { low: ['低', '高速かつ効率的'], medium: ['標準', 'バランスを取って詳しく'], high: ['高', '徹底的に詳しく'] };
 
@@ -858,8 +856,7 @@ async function ask(text) {
   S.thinkingNow = false; if (S.view === 'ai' && inApp()) render();
 }
 function modeSheet() {
-  const lockd = S.me && S.me.carbonLocked;
-  const d = dialog(`${head('AIの答え方')}<div class="db"><fieldset><legend><h3>モード</h3></legend>${Object.keys(MODES).map((k) => { const m = MODES[k]; return `<label class="opt"><input type="radio" name="mode" value="${k}" ${S.mode === k ? 'checked' : ''} ${k === 'carbon' && lockd ? 'disabled' : ''}><span><b>${m.name}</b> ${m.isNew ? '<b class="badge">New</b>' : ''}<br><span class="sub">${m.note}${k === 'carbon' && lockd ? '（管理者がロックしています）' : ''}</span></span>${m.lock ? ic('lock') : ''}</label>`; }).join('')}</fieldset>
+  const d = dialog(`${head('AIの答え方')}<div class="db"><fieldset><legend><h3>モード</h3></legend>${Object.keys(MODES).map((k) => { const m = MODES[k]; return `<label class="opt"><input type="radio" name="mode" value="${k}" ${S.mode === k ? 'checked' : ''}><span><b>${m.name}</b> ${m.isNew ? '<b class="badge">New</b>' : ''}<br><span class="sub">${m.note}</span></span>${m.lock ? ic('lock') : ''}</label>`; }).join('')}</fieldset>
   <fieldset style="margin-top:24px"><legend><h3>思考レベル</h3></legend>${Object.keys(THINK).map((k) => `<label class="opt"><input type="radio" name="think" value="${k}" ${S.think === k ? 'checked' : ''}><span><b>${THINK[k][0]}</b><br><span class="sub">${THINK[k][1]}</span></span></label>`).join('')}</fieldset><p class="sub" style="margin-top:14px">写真の読み取りと紹介文づくりにも使われます。レベルを上げると、答えるまでの時間が長くなります。</p></div><div class="df"><button type="button" class="btn main" data-a="shut">決める</button></div>`, { sheet: true });
   d.addEventListener('change', (e) => { S[e.target.name === 'mode' ? 'mode' : 'think'] = e.target.value; store.set('mode', S.mode); store.set('think', S.think); const b = $('.aibar'); if (b) b.innerHTML = modeLabel(); });
 }
@@ -899,7 +896,7 @@ const GUIDE = [
   ['見られる人を選ぶ', '<table class="vt"><tr><th>非公開</th><td>自分だけ。最初はこの状態です。</td></tr><tr><th>指定した人</th><td>選んだ会員だけ。家族や友人など、何人でも選べます。</td></tr><tr><th>会員全体</th><td>登録会員なら誰でも。</td></tr><tr><th>誰でも</th><td>URLを知っていれば、会員でない人もログインなしで見られます。</td></tr></table><p style="margin-top:10px">「自分の企画」の一覧にある4つのボタンを押すと、すぐに切り替わります。まちがえたら「元に戻す」を押してください。</p>'],
   ['家族や友人だけに見せる', '<ol><li>相手にも会員登録をしてもらい、マイページの「会員コード」を教えてもらいます。</li><li>自分の企画で「指定した人」を押し、ニックネームかコードで探します。</li><li>相手にチェックを入れて「決める」を押します。</li></ol><p>「リストに追加」で家族、友人、仲間に分けておくと、次からは「家族を全員選ぶ」のようにまとめて選べます。名前の横の×で外せます。</p>'],
   ['LINEで共有する', '<ol><li>企画のカードか詳細画面で「共有」のボタンを押します。</li><li>公開範囲を確かめます。非公開のままでは、相手は開けません。</li><li>「LINEで送る」を押し、送る相手を選びます。</li></ol><p>会員でない人に見せたいときは、公開範囲を「誰でも」にします。「リンクをコピー」でメールなどにも貼れます。</p>'],
-  ['AIに相談する', '<p>「見つける」の上の欄か「AI相談」で、「土曜に近くで、初心者でも入れる会」のように話しかけてください。合う集まりを3つまで選び、空き状況と一緒に出します。新しい集まりの案ももらえます。案が気に入ったら「企画にする」を押すと、登録画面に下書きが入ります。</p><table class="vt"><tr><th>自動モード</th><td>相談の内容に合わせて切り替えます。</td></tr><tr><th>日々の暮らしをサポート</th><td>ふだんの相談に。最初はこれです。</td></tr><tr><th>詳細な分析</th><td>候補を比べたり、じっくり検討したいときに。</td></tr><tr><th>コードと複雑な作業</th><td>細かい段取り表やプログラムに。</td></tr></table><p style="margin-top:10px">思考レベルは「低」が最も速く、「高」にするほど時間をかけて考えます。</p>'],
+  ['AIに相談する', '<p>「見つける」の上の欄か「AI相談」で、「土曜に近くで、初心者でも入れる会」のように話しかけてください。合う集まりを3つまで選び、空き状況と一緒に出します。新しい集まりの案ももらえます。案が気に入ったら「企画にする」を押すと、登録画面に下書きが入ります。</p><table class="vt"><tr><th>自動モード</th><td>相談の内容に合わせて切り替えます。</td></tr><tr><th>日々の暮らしをサポート</th><td>ふだんの相談に。最初はこれです。</td></tr></table><p style="margin-top:10px">思考レベルは「低」が最も速く、「高」にするほど時間をかけて考えます。</p>'],
   ['声で聞く', '<p>企画の詳細で「紹介を聞く」、AIの返事で「読み上げ」を押すと、音声で聞けます。もう一度押すと止まります。最初の声が出るまで、数秒から十数秒かかることがあります。</p>'],
   ['Google Earth Studioで空撮動画をつける', '<p>パソコンのChromeと、Earth Studioを使えるGoogleアカウントが必要です。</p><ol><li>企画に住所を入れて保存し、詳細画面の「Google Earth Studioで空撮動画をつくる」を開きます。</li><li>「カメラ設定をコピー」と「会場データ（KML）を保存」を押します。</li><li>Earth Studioで新しいプロジェクトをつくり、Quick Startの「Orbit」を選んで、コピーした値を入れます。</li><li>KMLはEarth Studioの読み込み機能で重ねると、会場の目印になります。目印を動画に入れたくないときは、書き出す前に非表示にします。</li><li>書き出した動画をYouTubeかGoogle Driveに置き、見る人に合わせて共有設定をします。</li><li>編集画面の「リンク、会場の位置、空撮動画」にリンクを貼ります。</li></ol><p>動画には「Google Earth」などの権利表示を残してください。プロジェクトファイル（.esp）をDriveに置いてリンクを貼っておくと、あとで続きから直せます。</p>'],
   ['安心して使うために', '<ul><li>自宅の住所や電話番号は、紹介文に書かないでください。</li><li>はじめての人と会うときは、明るい時間の、人が多い場所を選んでください。</li><li>気になる企画を見つけたら、詳細画面の一番下から通報できます。</li></ul>']
